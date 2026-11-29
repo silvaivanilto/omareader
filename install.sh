@@ -80,7 +80,7 @@ if [[ $mode == source ]]; then
   if ! command -v cargo >/dev/null; then
     if command -v pacman >/dev/null; then
       say "Installing build tools"
-      sudo pacman -S --needed --noconfirm rust base-devel clang cmake pkgconf libxkbcommon
+      sudo pacman -S --needed --noconfirm rust base-devel clang cmake pkgconf libxkbcommon libxkbcommon-x11
     else
       echo "Building Omareader needs Rust (https://rustup.rs), clang, cmake, pkg-config and libxkbcommon" >&2
       exit 1

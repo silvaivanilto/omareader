@@ -15,5 +15,8 @@ Omareader's first release, continuing Omapdf 0.0.4 under a new name.
   remaining checks while the window is inactive.
 - Native install (`make install`, `install.sh`) instead of the portable bundle and
   AppImage; preferences and library are copied from Omapdf on first launch.
+- A toolbar that gives way from the right as the window narrows, least used
+  buttons first, so nothing is ever cut off; the help button left it (`?` and
+  `F1` still show every shortcut).
 - The command palette moved to `Ctrl+Shift+P`; `q` quits.
 - Removed the legacy SQLite import, import reports and a set of obsolete command aliases.

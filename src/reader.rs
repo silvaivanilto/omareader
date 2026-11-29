@@ -8987,56 +8987,6 @@ impl Render for Reader {
             .as_ref()
             .map(|doc| doc.path.display().to_string())
             .unwrap_or_else(|| "Omareader".to_string());
-        let help_active = self.panel == Some(Panel::Help);
-        let help_hover = self.appearance.menu_hover_rgba();
-        let help_border = if help_active {
-            self.appearance.accent_border_rgba()
-        } else {
-            self.appearance.control_border_rgba()
-        };
-        let help_ink = if help_active {
-            self.appearance.accent
-        } else {
-            self.appearance.muted
-        };
-        let help_btn = div()
-            .id("help-button")
-            .size(px(26.))
-            .mx(px(2.))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .border_1()
-            .border_color(rgba(help_border))
-            .cursor_pointer()
-            .text_xs()
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(rgb(help_ink))
-            .when(help_active, |v| {
-                v.bg(rgba(self.appearance.accent_fill_rgba()))
-            })
-            .hover(move |style| style.bg(rgba(help_hover)))
-            .tooltip(crate::helper::tooltip_hint(
-                t.help_tooltip,
-                self.appearance.clone(),
-            ))
-            .child("?")
-            .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
-                if event.is_right_click() {
-                    return;
-                }
-                this.focus.focus(window);
-                if this.panel == Some(Panel::Help) {
-                    this.panel = None;
-                    this.prompt = None;
-                } else {
-                    this.execute("help", window, cx);
-                }
-                cx.notify();
-            }));
-
         let mut header = div()
             .h(px(TOOLBAR_HEIGHT))
             .flex_shrink_0()
@@ -9050,6 +9000,16 @@ impl Render for Reader {
             .border_color(rgba(self.appearance.divider_rgba()));
 
         if has_doc {
+            // The toolbar gives way from the right as the window narrows: the least
+            // used buttons go first, and every one of them stays a key and a
+            // palette command. Title, page and settings always stay.
+            let show_extras = window_width >= 900.;
+            let show_zoom_steps = window_width >= 800.;
+            let show_tools = window_width >= 700.;
+            let show_print = window_width >= 600.;
+            let show_nav = window_width >= 520.;
+            let show_search = window_width >= 440.;
+            let show_open = window_width >= 380.;
             header = header
                 .child(self.tool(
                     "contents-button",
@@ -9058,7 +9018,9 @@ impl Render for Reader {
                     self.sidebar_panel(self.panel).is_some(),
                     cx,
                 ))
-                .child(self.tool("open-button", t.open_tooltip, "open_document", false, cx))
+                .when(show_open, |h| {
+                    h.child(self.tool("open-button", t.open_tooltip, "open_document", false, cx))
+                })
                 .child(
                     div()
                         .id("doc-title")
@@ -9075,13 +9037,15 @@ impl Render for Reader {
                         ))
                         .child(header_title),
                 )
-                .child(self.tool(
-                    "previous-button",
-                    t.previous_page_tooltip,
-                    "previous_page",
-                    false,
-                    cx,
-                ))
+                .when(show_nav, |h| {
+                    h.child(self.tool(
+                        "previous-button",
+                        t.previous_page_tooltip,
+                        "previous_page",
+                        false,
+                        cx,
+                    ))
+                })
                 .child({
                     let pill_hover = self.appearance.menu_hover_rgba();
                     div()
@@ -9109,114 +9073,141 @@ impl Render for Reader {
                         ))
                         .on_click(cx.listener(|this, _, _, cx| this.prompt(Prompt::Page, cx)))
                 })
-                .child(self.tool("next-button", t.next_page_tooltip, "next_page", false, cx))
-                .child(
-                    div()
-                        .flex_shrink_0()
-                        .w(px(1.))
-                        .h(px(16.))
-                        .mx(px(2.))
-                        .bg(rgba(self.appearance.divider_rgba())),
-                )
-                .child(self.tool("zoom-out-button", t.zoom_out_tooltip, "zoom_out", false, cx))
-                .child({
-                    let pill_hover = self.appearance.menu_hover_rgba();
-                    div()
-                        .id("zoom-chip")
-                        .flex_shrink_0()
-                        .min_w(px(44.))
-                        .h(px(28.))
-                        .px(px(6.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .whitespace_nowrap()
-                        .rounded(self.corner_radius(4.))
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(rgba(pill_hover)))
-                        .text_color(rgb(self.appearance.foreground))
-                        .text_xs()
-                        .child(div().text_center().child(zoom_label))
-                        .tooltip(crate::helper::tooltip_hint(
-                            t.zoom_chip_tooltip,
-                            self.appearance.clone(),
-                        ))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.focus.focus(window);
-                            if this.fit || this.fit_height {
-                                this.execute("reset_zoom", window, cx);
-                            } else {
-                                this.execute("fit_to_page_width", window, cx);
-                            }
-                        }))
+                .when(show_nav, |h| {
+                    h.child(self.tool("next-button", t.next_page_tooltip, "next_page", false, cx))
                 })
-                .child(self.tool("zoom-in-button", t.zoom_in_tooltip, "zoom_in", false, cx))
-                .child(
-                    div()
-                        .flex_shrink_0()
-                        .w(px(1.))
-                        .h(px(16.))
-                        .mx(px(2.))
-                        .bg(rgba(self.appearance.divider_rgba())),
-                )
-                .child(self.tool(
-                    "layout-button",
-                    t.page_layout_tooltip,
-                    "layout_menu",
-                    self.layout_menu,
-                    cx,
-                ))
-                .child(self.tool(
-                    "fit-button",
-                    t.toggle_fit_tooltip,
-                    "fit_to_page_width",
-                    self.fit,
-                    cx,
-                ))
-                .child(self.tool(
-                    "search-button",
-                    t.search_tooltip,
-                    "search",
-                    self.panel == Some(Panel::Search),
-                    cx,
-                ))
-                .child(self.tool(
-                    "notes-button",
-                    t.highlights_tooltip,
-                    "goto_highlight",
-                    self.panel == Some(Panel::Highlights),
-                    cx,
-                ))
-                .child(self.tool(
-                    "theme-button",
-                    t.dark_pages_tooltip,
-                    "toggle_dark_mode",
-                    self.dark || self.config.document_theme,
-                    cx,
-                ))
-                .child(
-                    div()
-                        .flex_shrink_0()
-                        .w(px(1.))
-                        .h(px(16.))
-                        .mx(px(2.))
-                        .bg(rgba(self.appearance.divider_rgba())),
-                )
-                .child(self.tool(
-                    "present-button",
-                    t.presentation_tooltip,
-                    "toggle_presentation_mode",
-                    false,
-                    cx,
-                ))
-                .child(self.tool(
-                    "print-button",
-                    t.print_tooltip,
-                    "print",
-                    self.print_busy,
-                    cx,
-                ))
-                .child(help_btn)
+                .when(show_nav, |h| {
+                    h.child(
+                        div()
+                            .flex_shrink_0()
+                            .w(px(1.))
+                            .h(px(16.))
+                            .mx(px(2.))
+                            .bg(rgba(self.appearance.divider_rgba())),
+                    )
+                })
+                .when(show_zoom_steps, |h| {
+                    h.child(self.tool("zoom-out-button", t.zoom_out_tooltip, "zoom_out", false, cx))
+                })
+                .when(show_nav, |h| {
+                    h.child({
+                        let pill_hover = self.appearance.menu_hover_rgba();
+                        div()
+                            .id("zoom-chip")
+                            .flex_shrink_0()
+                            .min_w(px(44.))
+                            .h(px(28.))
+                            .px(px(6.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .whitespace_nowrap()
+                            .rounded(self.corner_radius(4.))
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(rgba(pill_hover)))
+                            .text_color(rgb(self.appearance.foreground))
+                            .text_xs()
+                            .child(div().text_center().child(zoom_label))
+                            .tooltip(crate::helper::tooltip_hint(
+                                t.zoom_chip_tooltip,
+                                self.appearance.clone(),
+                            ))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.focus.focus(window);
+                                if this.fit || this.fit_height {
+                                    this.execute("reset_zoom", window, cx);
+                                } else {
+                                    this.execute("fit_to_page_width", window, cx);
+                                }
+                            }))
+                    })
+                })
+                .when(show_zoom_steps, |h| {
+                    h.child(self.tool("zoom-in-button", t.zoom_in_tooltip, "zoom_in", false, cx))
+                })
+                .when(show_tools, |h| {
+                    h.child(
+                        div()
+                            .flex_shrink_0()
+                            .w(px(1.))
+                            .h(px(16.))
+                            .mx(px(2.))
+                            .bg(rgba(self.appearance.divider_rgba())),
+                    )
+                })
+                .when(show_tools, |h| {
+                    h.child(self.tool(
+                        "layout-button",
+                        t.page_layout_tooltip,
+                        "layout_menu",
+                        self.layout_menu,
+                        cx,
+                    ))
+                })
+                .when(show_tools, |h| {
+                    h.child(self.tool(
+                        "fit-button",
+                        t.toggle_fit_tooltip,
+                        "fit_to_page_width",
+                        self.fit,
+                        cx,
+                    ))
+                })
+                .when(show_search, |h| {
+                    h.child(self.tool(
+                        "search-button",
+                        t.search_tooltip,
+                        "search",
+                        self.panel == Some(Panel::Search),
+                        cx,
+                    ))
+                })
+                .when(show_extras, |h| {
+                    h.child(self.tool(
+                        "notes-button",
+                        t.highlights_tooltip,
+                        "goto_highlight",
+                        self.panel == Some(Panel::Highlights),
+                        cx,
+                    ))
+                })
+                .when(show_extras, |h| {
+                    h.child(self.tool(
+                        "theme-button",
+                        t.dark_pages_tooltip,
+                        "toggle_dark_mode",
+                        self.dark || self.config.document_theme,
+                        cx,
+                    ))
+                })
+                .when(show_extras, |h| {
+                    h.child(
+                        div()
+                            .flex_shrink_0()
+                            .w(px(1.))
+                            .h(px(16.))
+                            .mx(px(2.))
+                            .bg(rgba(self.appearance.divider_rgba())),
+                    )
+                })
+                .when(show_tools, |h| {
+                    h.child(self.tool(
+                        "present-button",
+                        t.presentation_tooltip,
+                        "toggle_presentation_mode",
+                        false,
+                        cx,
+                    ))
+                })
+                .when(show_print, |h| {
+                    h.child(self.tool(
+                        "print-button",
+                        t.print_tooltip,
+                        "print",
+                        self.print_busy,
+                        cx,
+                    ))
+                })
                 .child(self.tool(
                     "settings-button",
                     t.settings_tooltip,
@@ -9350,7 +9341,6 @@ impl Render for Reader {
                 .child(breadcrumb)
                 .child(div().flex_1().min_w_0())
                 .child(self.tool("open-button", t.open_tooltip, "open_document", false, cx))
-                .child(help_btn)
                 .when(self.library_section == LibrarySection::Recent, |h| {
                     h.child(view_btn).child(sort_btn)
                 })

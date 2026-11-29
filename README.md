@@ -4,7 +4,9 @@ A native Wayland PDF and EPUB reader for [Omarchy](https://omarchy.org), built i
 Rust with GPUI and MuPDF. Keyboard first, follows your Omarchy theme, font and
 language live, and draws its icon in the theme's colors like Omarchy's own apps.
 
-![Omareader reading a CC0 sample with Omarchy document colors](docs/images/omareader.png)
+![Omareader reading a CC0 sample](docs/images/omareader.png)
+
+![The library, with recent documents, bookmarks and highlights](docs/images/library.png)
 
 ## Install
 
