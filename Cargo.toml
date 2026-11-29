@@ -1,0 +1,40 @@
+[package]
+name = "omareader"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "A native Wayland PDF and EPUB reader built with GPUI"
+
+[dependencies]
+anyhow = "1"
+gpui = { version = "=0.2.2", default-features = false, features = ["wayland", "font-kit"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+futures = "0.3"
+# Same release and features as GPUI, which already links it for its file chooser.
+ashpd = { version = "0.11", default-features = false, features = ["async-std"] }
+regex = "1"
+unicode-segmentation = "=1.13.3"
+tempfile = "3"
+sha2 = "0.10"
+dirs = "6"
+clap = { version = "4", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+fast_image_resize = "6.1"
+mupdf = { version = "=0.8.0", default-features = false, features = ["epub", "html", "svg", "base14-fonts", "bundled-fonts-droid"] }
+parking_lot = "=0.12.5"
+chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
+
+[patch.crates-io]
+gpui = { path = "vendor/gpui" }
+xattr = { path = "vendor/xattr" }
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package.fast_image_resize]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+strip = true

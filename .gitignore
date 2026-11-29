@@ -1,0 +1,5 @@
+/target/
+*.log
+
+/packaging/launcher/target/
+**/__pycache__/

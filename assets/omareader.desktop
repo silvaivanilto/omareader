@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Omareader
+Name[pt_BR]=Omareader
+GenericName=PDF and EPUB Reader
+GenericName[pt_BR]=Leitor de PDF e EPUB
+Comment=Read and annotate PDFs and EPUB books
+Comment[pt_BR]=Leia e anote PDFs e livros EPUB
+Exec=omareader %f
+TryExec=omareader
+Icon=omareader
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;application/epub+zip;
+StartupWMClass=omareader
