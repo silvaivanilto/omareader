@@ -87,6 +87,31 @@ pub(crate) fn document_ids(
     Ok((content, reflow))
 }
 
+fn layout_path(directory: &Path, id: &str) -> Option<std::path::PathBuf> {
+    (id.len() == 64 && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .then(|| directory.join(format!("{id}.json")))
+}
+
+/// Read per-document data cached under its content ID. Callers validate it.
+pub(crate) fn read_layout<T: serde::de::DeserializeOwned>(directory: &Path, id: &str) -> Option<T> {
+    serde_json::from_slice(&std::fs::read(layout_path(directory, id)?).ok()?).ok()
+}
+
+pub(crate) fn write_layout<T: Serialize>(directory: &Path, id: &str, layout: &T) {
+    let Some(path) = layout_path(directory, id) else {
+        return;
+    };
+    // Like the fingerprint cache, failing to write must never prevent opening.
+    let _ = (|| -> Result<()> {
+        std::fs::create_dir_all(directory)?;
+        let mut staging = tempfile::NamedTempFile::new_in(directory)?;
+        serde_json::to_writer(&mut staging, layout)?;
+        staging.flush()?;
+        staging.persist(path)?;
+        Ok(())
+    })();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,5 +171,19 @@ mod tests {
             changed,
             "unwritable cache is optional"
         );
+    }
+
+    #[test]
+    fn layout_round_trips_and_rejects_unsafe_ids() {
+        let directory = tempfile::tempdir().unwrap();
+        let id = "a".repeat(64);
+        assert!(read_layout::<Vec<[f32; 2]>>(directory.path(), &id).is_none());
+        let sizes = vec![[612., 792.], [595.5, 842.25]];
+        write_layout(directory.path(), &id, &sizes);
+        assert_eq!(read_layout(directory.path(), &id), Some(sizes));
+        write_layout(directory.path(), "../escape", &[[1., 1.]]);
+        assert!(read_layout::<Vec<[f32; 2]>>(directory.path(), "../escape").is_none());
+        std::fs::write(directory.path().join(format!("{id}.json")), b"[[2,").unwrap();
+        assert!(read_layout::<Vec<[f32; 2]>>(directory.path(), &id).is_none());
     }
 }

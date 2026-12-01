@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Faster startup: the installed-font list is cached, so a cold start no longer
+  reads every font file before showing the window (about 1 s saved with large
+  font collections).
+- Long PDFs reopen faster: page sizes and the outline are cached by content.
+- The first page is drawn before its text is extracted, and recording the open
+  no longer waits for the disk on the UI thread.
+
 ## 0.1.0
 
 Omareader's first release, continuing Omapdf 0.0.4 under a new name.

@@ -57,7 +57,7 @@ impl CosmicTextSystem {
     pub(crate) fn new() -> Self {
         Self {
             state: OnceLock::new(),
-            loader: Mutex::new(Some(std::thread::spawn(FontSystem::new))),
+            loader: Mutex::new(Some(std::thread::spawn(super::font_index::load_font_system))),
         }
     }
 

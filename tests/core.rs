@@ -368,7 +368,7 @@ fn epub_preview_defers_text_but_preserves_search_and_reflow_ids() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/reading-lab.epub");
     let preview = Document::open_preview(&path, Default::default()).unwrap();
     assert!(preview.reflowable);
-    assert_eq!(preview.indexed_pages(), 1);
+    assert_eq!(preview.indexed_pages(), 0);
     let snapshot = preview.clone();
     let full = Document::open(&path).unwrap();
     assert_eq!(preview.id, full.id);
@@ -464,6 +464,8 @@ fn preview_shares_lazy_text_and_search_indexes_unvisited_pages() {
     let doc = Document::open_preview(&path, Default::default()).unwrap();
     let snapshot = doc.clone();
     assert_eq!(doc.pages.len(), 2);
+    assert_eq!(doc.indexed_pages(), 0);
+    doc.ensure_page_text(0).unwrap();
     assert_eq!(doc.indexed_pages(), 1);
     assert!(doc.pages[1].words.is_empty());
     doc.ensure_all_text_until(&std::sync::atomic::AtomicBool::new(true))

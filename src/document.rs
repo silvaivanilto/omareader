@@ -26,12 +26,30 @@ pub struct Link {
     pub target: String,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Outline {
     pub title: String,
     pub page: usize,
     pub depth: usize,
     pub position: Option<[f32; 2]>,
+}
+
+/// Page sizes and outline cached by document ID (see `open_authenticated`).
+#[derive(Serialize, Deserialize)]
+struct CachedLayout {
+    sizes: Vec<[f32; 2]>,
+    outline: Vec<Outline>,
+}
+
+impl CachedLayout {
+    fn valid(&self, total: usize) -> bool {
+        self.sizes.len() == total
+            && self
+                .sizes
+                .iter()
+                .all(|[w, h]| w.is_finite() && h.is_finite() && *w > 0. && *h > 0.)
+            && self.outline.iter().all(|entry| entry.page < total)
+    }
 }
 
 /// MuPDF exposes trailing UTF-16 NUL bookmark padding as replacement characters.
@@ -378,22 +396,41 @@ impl Document {
             "Document has no pages or exceeds the page limit"
         );
         let mut pages = Vec::with_capacity(total as usize);
+        // Loading every page to read its size, and resolving outline destinations
+        // (which walks the page tree), dominate opening long PDFs. Both are cached
+        // by content ID; eager opens extract every page anyway.
+        let layout_cache = (!eager)
+            .then(|| dirs::cache_dir().map(|path| path.join("omareader/layout-v1")))
+            .flatten();
+        let cached = layout_cache
+            .as_deref()
+            .and_then(|directory| crate::fingerprint::read_layout::<CachedLayout>(directory, &id))
+            .filter(|layout| layout.valid(total as usize));
+        let cached_sizes = cached.as_ref().map(|layout| &layout.sizes);
+        let mut sizes = Vec::with_capacity(total as usize);
         for index in 0..total {
-            let page = native.load_page(index)?;
-            let bounds = page.bounds()?;
-            let width = bounds.x1 - bounds.x0;
-            let height = bounds.y1 - bounds.y0;
+            let (width, height) = match &cached_sizes {
+                Some(cached) => (cached[index as usize][0], cached[index as usize][1]),
+                None => {
+                    let page = native.load_page(index)?;
+                    let bounds = page.bounds()?;
+                    (bounds.x1 - bounds.x0, bounds.y1 - bounds.y0)
+                }
+            };
             anyhow::ensure!(
                 width.is_finite() && height.is_finite() && width > 0. && height > 0.,
                 "Invalid page geometry"
             );
+            sizes.push([width, height]);
             let content = Page {
                 width,
                 height,
                 words: SharedVec::default(),
                 links: SharedVec::default(),
             };
-            if eager || index == 0 {
+            // Previews leave all text to the reader, which requests the visible
+            // pages' text on a worker once the first frame is drawn.
+            if eager {
                 Self::extract_page(&native, index as usize, &content)?;
             }
             pages.push(content);
@@ -441,8 +478,24 @@ impl Document {
                 flatten(&entry.down, depth + 1, output, total);
             }
         }
-        let mut outline = vec![];
-        flatten(&native.outlines()?, 0, &mut outline, pages.len());
+        let outline = match cached {
+            Some(layout) => layout.outline,
+            None => {
+                let mut outline = vec![];
+                flatten(&native.outlines()?, 0, &mut outline, pages.len());
+                if let Some(directory) = &layout_cache {
+                    crate::fingerprint::write_layout(
+                        directory,
+                        &id,
+                        &CachedLayout {
+                            sizes,
+                            outline: outline.clone(),
+                        },
+                    );
+                }
+                outline
+            }
+        };
         anyhow::ensure!(
             crate::reload::Revision::read(&path)? == revision,
             "Document changed while opening; waiting for a complete write"

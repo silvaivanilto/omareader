@@ -22,3 +22,12 @@ on a worker, joining on first text use before adding bundled fonts. This
 overlaps font discovery with Vulkan initialization without replacing the font
 database or invalidating font IDs after shaping begins. No font families or
 fallbacks are removed. Changes are in `wayland/client.rs` and `text_system.rs`.
+
+Font index: `font_index.rs` saves the discovered face list (path, index,
+names, style, weight, stretch, monospace flag) to
+`$XDG_CACHE_HOME/<executable>/font-index-v1.json`, stamped with the
+modification times of every font directory and fontconfig file. When none
+changed, the database is rebuilt from the index without opening any font file
+(faces load lazily on first use), so a cold start no longer reads the header of
+every installed font. Any font or fontconfig change triggers one full rescan.
+Family language tags are not kept; GPUI and Cosmic Text match on names only.

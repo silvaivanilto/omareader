@@ -1457,7 +1457,8 @@ impl Reader {
                         this.selection_page = None;
                         this.selection_end_page = None;
                         this.set_status(this.t().status_ready.into());
-                        this.persist();
+                        // Recording the open must not hold the first page behind an fsync.
+                        this.persist_in_background(cx);
                     }
                     Err(error) => {
                         if let Some(required) =
@@ -8819,11 +8820,15 @@ impl Render for Reader {
             self.raster_tasks
                 .retain(|page, _| visible.iter().any(|p| p.page == *page));
             for page in &visible {
-                self.request_page_text(page.page, cx);
                 let raster_width = (page.width * target_width / width * window.scale_factor())
                     .round()
                     .clamp(64., 8192.) as u32;
                 self.rasterize_page(page.page, raster_width, cx);
+                // Text extraction interprets the same page content; starting it only
+                // once the page is drawn keeps it from slowing the first paint.
+                if !self.raster_tasks.contains_key(&page.page) {
+                    self.request_page_text(page.page, cx);
+                }
             }
             if self.raster_images.contains_key(&self.page) {
                 let prefetch_width = (target_width * window.scale_factor())
